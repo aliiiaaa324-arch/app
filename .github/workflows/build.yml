@@ -76,6 +76,13 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot shots/3-driving.png
           ls -la shots
 
+      - name: Print screenshots into the log
+        run: |
+          for f in shots/*.png; do
+            sips -Z 1400 -s format jpeg -s formatOptions 80 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SHOT $(basename "${f%.png}") $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
