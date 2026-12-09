@@ -27,9 +27,56 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qr App-unsigned.ipa Payload
+          zip -qr SunsetRush-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: App-unsigned-ipa
-          path: App-unsigned.ipa
+          name: SunsetRush-unsigned-ipa
+          path: SunsetRush-unsigned.ipa
+
+  screenshots:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build
+
+      - name: Run in the simulator and take screenshots
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone 1[5-9] Pro Max' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -z "$DEVICE" ]; then
+            DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          fi
+          echo "Device: $DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=build/Build/Products/Debug-iphonesimulator/App.app
+          BUNDLE=com.aliiiaaa324arch.app
+          xcrun simctl install "$DEVICE" "$APP"
+          mkdir -p shots
+          xcrun simctl launch "$DEVICE" "$BUNDLE"
+          sleep 12
+          xcrun simctl io "$DEVICE" screenshot shots/1-title.png
+          xcrun simctl terminate "$DEVICE" "$BUNDLE"
+          xcrun simctl launch "$DEVICE" "$BUNDLE" -demo
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot shots/2-driving.png
+          sleep 5
+          xcrun simctl io "$DEVICE" screenshot shots/3-driving.png
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
